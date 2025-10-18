@@ -505,7 +505,7 @@ pub extern "C" fn calculate_spread_simd(
 /// # Performance
 /// Uses AVX2 for 4-wide parallel processing with scalar fallback
 #[inline(always)]
-pub fn calculate_spread_simd(prices_a: &[f64], prices_b: &[f64], hedge_ratio: f64) -> Vec<f64> {
+pub fn calculate_spread_vector_simd(prices_a: &[f64], prices_b: &[f64], hedge_ratio: f64) -> Vec<f64> {
     if prices_a.len() != prices_b.len() {
         return Vec::new();
     }
@@ -671,5 +671,54 @@ mod tests {
         // This test just verifies the function doesn't crash
         let _available = is_simd_available();
         // The actual result depends on the CPU this runs on
+    }
+
+    #[test]
+    fn test_spread_calculation_simd() {
+        let prices_a = vec![100.0, 105.0, 102.0, 98.0, 110.0];
+        let prices_b = vec![150.0, 157.5, 153.0, 147.0, 165.0];
+        let hedge_ratio = 1.5;
+
+        let spread_simd = calculate_spread_vector_simd(&prices_a, &prices_b, hedge_ratio);
+
+        // Calculate expected results with scalar method
+        let mut expected = Vec::new();
+        for (&price_a, &price_b) in prices_a.iter().zip(prices_b.iter()) {
+            expected.push(price_b - hedge_ratio * price_a);
+        }
+
+        assert_eq!(spread_simd.len(), expected.len());
+        for (simd_result, expected_val) in spread_simd.iter().zip(expected.iter()) {
+            assert!((simd_result - expected_val).abs() < 1e-10,
+                   "SIMD and scalar results differ: {} vs {}",
+                   simd_result, expected_val);
+        }
+
+        // Test specific values
+        assert!((spread_simd[0] - 0.0).abs() < 1e-10);    // 150 - 1.5*100 = 0
+        assert!((spread_simd[1] - 0.0).abs() < 1e-10);    // 157.5 - 1.5*105 = 0
+        assert!((spread_simd[2] - 0.0).abs() < 1e-10);    // 153 - 1.5*102 = 0
+    }
+
+    #[test]
+    fn test_spread_calculation_edge_cases() {
+        // Test empty arrays
+        let empty_a = vec![];
+        let empty_b = vec![];
+        let result = calculate_spread_vector_simd(&empty_a, &empty_b, 1.0);
+        assert_eq!(result.len(), 0);
+
+        // Test mismatched lengths
+        let a = vec![1.0, 2.0];
+        let b = vec![1.0];
+        let result = calculate_spread_vector_simd(&a, &b, 1.0);
+        assert_eq!(result.len(), 0);
+
+        // Test single element
+        let a = vec![100.0];
+        let b = vec![150.0];
+        let result = calculate_spread_vector_simd(&a, &b, 1.5);
+        assert_eq!(result.len(), 1);
+        assert!((result[0] - 0.0).abs() < 1e-10);
     }
 }

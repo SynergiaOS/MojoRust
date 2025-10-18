@@ -1192,11 +1192,11 @@ pub extern "C" fn stat_arb_test_cointegration(
     unsafe {
         // Validate inputs
         if prices_a.is_null() || prices_b.is_null() || out_hedge_ratio.is_null() || out_p_value.is_null() {
-            return FfiResult::Error("Null pointer passed to stat_arb_test_cointegration".into());
+            return FfiResult::InvalidInput;
         }
 
         if len < 20 {
-            return FfiResult::Error("Insufficient data points for cointegration test".into());
+            return FfiResult::InvalidInput;
         }
 
         // Create slices from raw pointers
@@ -1210,7 +1210,7 @@ pub extern "C" fn stat_arb_test_cointegration(
                 *out_p_value = p_value;
                 FfiResult::Success
             }
-            Err(e) => FfiResult::Error(format!("Cointegration test failed: {}", e).into()),
+            Err(e) => FfiResult::InternalError,
         }
     }
 }
